@@ -952,9 +952,6 @@ const AR_TRANSLATIONS = {
   'Clear all data': 'مسح كل البيانات',
   'Remove tasks, events, checklist items, and focus history.': 'حذف المهام والأحداث وعناصر القائمة وسجل التركيز.',
   'Clear Data': 'مسح البيانات',
-  'Restore sample data': 'استعادة البيانات التجريبية',
-  'Replace current data with the starter winter workspace.': 'استبدال البيانات الحالية بمساحة العمل الشتوية التجريبية.',
-  'Restore Sample': 'استعادة التجريبي',
   'Notifications': 'الإشعارات',
   'No overdue tasks, reminders, or deadlines due soon.': 'لا توجد مهام متأخرة أو تذكيرات أو مواعيد قريبة.',
   'Task added.': 'تمت إضافة المهمة.',
@@ -985,8 +982,6 @@ const AR_TRANSLATIONS = {
   'Delete all tasks, events, checklist items, and focus history? Settings will be kept.': 'حذف كل المهام والأحداث وعناصر القائمة وسجل التركيز؟ سيتم الاحتفاظ بالإعدادات.',
   'Are you absolutely sure? Export a backup first if you may need this data.': 'هل أنت متأكد تمامًا؟ صدّر نسخة احتياطية أولًا إذا كنت قد تحتاج هذه البيانات.',
   'All productivity data cleared.': 'تم مسح كل بيانات الإنتاجية.',
-  'Replace all current data with the starter sample workspace?': 'استبدال كل البيانات الحالية بمساحة العمل التجريبية؟',
-  'Sample workspace restored.': 'تمت استعادة مساحة العمل التجريبية.',
   'A fresh day begins. Unfinished daily items were carried forward.': 'بدأ يوم جديد. تم نقل عناصر اليوم غير المكتملة.',
   'Enter a custom duration between 1 and 180 minutes.': 'أدخل مدة مخصصة بين 1 و180 دقيقة.',
   'Checklist item cannot be empty.': 'لا يمكن أن يكون عنصر القائمة فارغًا.',
@@ -1065,7 +1060,6 @@ const AR_PATTERNS = [
   [/^(.+) focus$/, '$1 تركيز'],
   [/^(.+) — Unlocked ✓$/, '$1 — تم فتحه ✓'],
   [/^Permission status: (.+)$/, (match, status) => `حالة الإذن: ${{ granted: 'ممنوح', denied: 'مرفوض', default: 'غير محدد', unsupported: 'غير مدعوم' }[status] || status}`],
-  [/^Currently saved: (\d+) tasks, (\d+) events, (\d+) focus sessions\. Starter sample data is still loaded\.$/, 'المحفوظ حاليًا: $1 مهمة، $2 حدث، $3 جلسة تركيز. ما تزال البيانات التجريبية محملة.'],
   [/^Currently saved: (\d+) tasks, (\d+) events, (\d+) focus sessions\. You are using your own saved data\.$/, 'المحفوظ حاليًا: $1 مهمة، $2 حدث، $3 جلسة تركيز. أنت تستخدم بياناتك المحفوظة.'],
   [/^Overdue: (.+)$/, 'متأخرة: $1'],
   [/^Due today: (.+)$/, 'تستحق اليوم: $1'],
@@ -1391,7 +1385,6 @@ function normalizeState(raw) {
 
   return {
     version: 2,
-    sampleData: Boolean(raw && (raw.sampleData || raw.sampled)),
     tasks: Array.isArray(raw && raw.tasks) ? raw.tasks.map(normalizeTask) : [],
     events: Array.isArray(raw && raw.events) ? raw.events.map(normalizeEvent) : [],
     dailyTodos,
@@ -1408,58 +1401,37 @@ function normalizeState(raw) {
     lastDaily: raw && raw.lastDaily ? raw.lastDaily : dateKey()
   };
 }
-function seedState() {
-  const today = dateKey();
-  const makeTask = (title, category, offset, dueTime, priority, status = 'Not Started', subject = '', description = '') => normalizeTask({
-    id: uid(), title, category, dueDate: addDays(today, offset), dueTime, priority, status,
-    subject, description, completed: status === 'Completed',
-    completedAt: status === 'Completed' ? addDays(today, offset) : null,
-    createdAt: Date.now() - Math.abs(offset + 2) * 86400000
-  });
+function emptyState(settings = defaultSettings()) {
   return normalizeState({
     version: 2,
-    sampleData: true,
-    tasks: [
-      makeTask('Morning lecture review', 'Study', 0, '09:00', 'Medium', 'Completed', 'General', 'Review the key points from the latest lecture.'),
-      makeTask('Read Chapter 9 — Organic Chemistry', 'Study', 0, '21:00', 'Medium', 'Not Started', 'Chemistry', 'Annotate reactions of alcohols while reading.'),
-      makeTask('Thermodynamics lecture', 'Lecture', 0, '10:00', 'Low', 'Not Started', 'Physics', 'Room B2-14.'),
-      makeTask('Buy groceries and meal prep', 'Personal', 0, '17:00', 'Low'),
-      makeTask('Calculus Problem Set 7', 'Assignment', 1, '18:00', 'High', 'Not Started', 'Mathematics', 'Chapters 4.3–4.6. Show all work.'),
-      makeTask('Spanish Vocabulary Quiz', 'Quiz', 2, '12:00', 'Medium', 'Not Started', 'Spanish', 'Units 5–7, 40 words.'),
-      makeTask('Data Structures Midterm', 'Exam', 3, '09:00', 'Urgent', 'In Progress', 'Computer Science', 'Stacks, queues, trees, and hashing.'),
-      makeTask('Group Project — Milestone 2', 'Project', 6, '17:00', 'High', 'Not Started', 'Software Engineering', 'Draft the architecture document and set up the repository.'),
-      makeTask('Physics Lab Report', 'Assignment', -1, '23:59', 'High', 'In Progress', 'Physics', 'Include the error-analysis section.'),
-      makeTask('Linear Algebra Homework 5', 'Assignment', -2, '23:59', 'Medium', 'Completed', 'Mathematics', 'Eigenvalues and eigenvectors.')
-    ],
-    events: [
-      normalizeEvent({ id: uid(), title: 'Library study group', date: today, time: '15:00', category: 'Study', notes: 'Bring past papers.' }),
-      normalizeEvent({ id: uid(), title: 'Dentist appointment', date: addDays(today, 2), time: '08:30', category: 'Personal' }),
-      normalizeEvent({ id: uid(), title: 'Career fair', date: addDays(today, 5), time: '11:00', category: 'Personal', notes: 'Main hall.' })
-    ],
-    dailyTodos: {
-      [today]: [
-        { id: uid(), text: 'Review lecture notes', done: false, createdAt: Date.now() },
-        { id: uid(), text: 'Complete one 25-minute focus session', done: false, createdAt: Date.now() },
-        { id: uid(), text: 'Plan tomorrow’s top three priorities', done: false, createdAt: Date.now() }
-      ]
-    },
+    tasks: [],
+    events: [],
+    dailyTodos: {},
     focusSessions: [],
     notified: [],
-    settings: defaultSettings(),
+    settings,
     timer: null,
-    lastDaily: today
+    lastDaily: dateKey()
   });
 }
 function loadState() {
+  let initialState;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Older builds installed starter sample data on first use. Clear that
+      // untouched sample workspace while preserving language/theme/settings.
+      initialState = parsed && (parsed.sampleData || parsed.sampled)
+        ? emptyState(parsed.settings)
+        : normalizeState(parsed);
+    }
   } catch (error) {
-    console.warn('FROST could not read saved data; starting with sample data.', error);
+    console.warn('FROST could not read saved data; starting with an empty workspace.', error);
   }
-  const seeded = seedState();
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded)); } catch (error) { /* storage may be unavailable */ }
-  return seeded;
+  if (!initialState) initialState = emptyState();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(initialState)); } catch (error) { /* storage may be unavailable */ }
+  return initialState;
 }
 
 let state = loadState();
@@ -1656,7 +1628,6 @@ function afterDataChange(message, type = 'success') {
 function addTask(data) {
   const task = normalizeTask({ ...data, id: uid(), createdAt: Date.now(), updatedAt: Date.now() });
   state.tasks.push(task);
-  state.sampleData = false;
   afterDataChange('Task added.');
   return task;
 }
@@ -1673,7 +1644,6 @@ function updateTask(id, data) {
     completedAt: completed ? (previous.completedAt || dateKey()) : null,
     updatedAt: Date.now()
   });
-  state.sampleData = false;
   afterDataChange('Task updated.');
 }
 function toggleTask(id) {
@@ -1683,7 +1653,6 @@ function toggleTask(id) {
   task.status = task.completed ? 'Completed' : 'Not Started';
   task.completedAt = task.completed ? dateKey() : null;
   task.updatedAt = Date.now();
-  state.sampleData = false;
   afterDataChange(task.completed ? 'Task marked completed.' : 'Task reopened.');
 }
 function setTaskStatus(id, status) {
@@ -1693,7 +1662,6 @@ function setTaskStatus(id, status) {
   task.completed = status === 'Completed';
   task.completedAt = task.completed ? (task.completedAt || dateKey()) : null;
   task.updatedAt = Date.now();
-  state.sampleData = false;
   afterDataChange(`Task status changed to ${status}.`);
 }
 function deleteTask(id) {
@@ -1702,7 +1670,6 @@ function deleteTask(id) {
   if (!localizedConfirm(`Delete “${task.title}”? This cannot be undone.`)) return;
   state.tasks = state.tasks.filter(item => item.id !== id);
   if (timer.linkedTaskId === id) timer.linkedTaskId = '';
-  state.sampleData = false;
   afterDataChange('Task deleted.', 'warn');
 }
 function duplicateTask(id) {
@@ -1718,7 +1685,6 @@ function duplicateTask(id) {
     createdAt: Date.now(),
     updatedAt: Date.now()
   }));
-  state.sampleData = false;
   afterDataChange('Task duplicated.');
 }
 function saveEvent(data) {
@@ -1730,7 +1696,6 @@ function saveEvent(data) {
     state.events.push(normalizeEvent({ ...data, id: uid(), createdAt: Date.now() }));
     afterDataChange('Event added.');
   }
-  state.sampleData = false;
   saveState();
 }
 function deleteEvent(id) {
@@ -1738,7 +1703,6 @@ function deleteEvent(id) {
   if (!event) return;
   if (!localizedConfirm(`Delete “${event.title}”? This cannot be undone.`)) return;
   state.events = state.events.filter(item => item.id !== id);
-  state.sampleData = false;
   closeModal();
   afterDataChange('Event deleted.', 'warn');
 }
@@ -2470,7 +2434,6 @@ function completeTimer(restoredAfterExpiry) {
       seconds: completedSeconds,
       completedAt: Date.now()
     });
-    state.sampleData = false;
     showToast(restoredAfterExpiry ? 'Your focus session finished while FROST was closed and has been recorded.' : 'Focus session complete. Take a breath of cold, fresh air.');
     browserNotify('FROST — Focus complete', 'Time for a break.');
     setTimerMode('short');
@@ -2836,11 +2799,7 @@ function renderSettings() {
           <div class="si"><b>Clear all data</b><span>Remove tasks, events, checklist items, and focus history.</span></div>
           <button class="btn small danger" type="button" data-action="clear-data">Clear Data</button>
         </div>
-        <div class="set-row">
-          <div class="si"><b>Restore sample data</b><span>Replace current data with the starter winter workspace.</span></div>
-          <button class="btn small danger" type="button" data-action="reset-sample">Restore Sample</button>
-        </div>
-        <p class="kbd-hint">Currently saved: ${state.tasks.length} tasks, ${state.events.length} events, ${state.focusSessions.length} focus sessions. ${state.sampleData ? 'Starter sample data is still loaded.' : 'You are using your own saved data.'}</p>
+        <p class="kbd-hint">Currently saved: ${state.tasks.length} tasks, ${state.events.length} events, ${state.focusSessions.length} focus sessions. You are using your own saved data.</p>
       </section>
     </div>
   </div>`;
@@ -2868,7 +2827,6 @@ function dailyItems(date = ui.dailyDate) {
   return state.dailyTodos[date];
 }
 function saveDaily(message) {
-  state.sampleData = false;
   saveState();
   renderChrome();
   renderPage();
@@ -2882,7 +2840,6 @@ function carryDailyItems(fromDate, toDate, announce = true) {
   }
   const target = dailyItems(toDate);
   unfinished.forEach(item => target.push({ id: uid(), text: item.text, done: false, createdAt: Date.now() }));
-  state.sampleData = false;
   saveState();
   if (announce) {
     renderChrome();
@@ -2967,7 +2924,6 @@ function importJSON(file) {
       if (!localizedConfirm(`Import this backup and replace current data? It contains ${imported.tasks.length} tasks and ${imported.events.length} events.`)) return;
       stopTimerInterval();
       state = imported;
-      state.sampleData = false;
       rolloverDailyChecklist();
       resetTimerFromState();
       applyLanguage();
@@ -2988,7 +2944,7 @@ function clearAllData() {
   if (!localizedConfirm('Are you absolutely sure? Export a backup first if you may need this data.')) return;
   const settings = state.settings;
   stopTimerInterval();
-  state = normalizeState({ version: 2, sampleData: false, tasks: [], events: [], dailyTodos: {}, focusSessions: [], notified: [], settings, timer: null, lastDaily: dateKey() });
+  state = normalizeState({ version: 2, tasks: [], events: [], dailyTodos: {}, focusSessions: [], notified: [], settings, timer: null, lastDaily: dateKey() });
   ui.dailyDate = dateKey();
   ui.calendarAnchor = dateKey();
   resetTimerFromState();
@@ -2997,23 +2953,6 @@ function clearAllData() {
   renderPage();
   showToast('All productivity data cleared.', 'warn');
 }
-function restoreSampleData() {
-  if (!localizedConfirm('Replace all current data with the starter sample workspace?')) return;
-  const settings = state.settings;
-  stopTimerInterval();
-  state = seedState();
-  state.settings = settings;
-  ui.dailyDate = dateKey();
-  ui.calendarAnchor = dateKey();
-  resetTimerFromState();
-  applyLanguage();
-  applyTheme();
-  saveState();
-  renderChrome();
-  renderPage();
-  showToast('Sample workspace restored.');
-}
-
 /* ---------- clock, countdowns, reminders ---------- */
 function updateClock() {
   const now = new Date();
@@ -3306,7 +3245,6 @@ document.addEventListener('click', event => {
     case 'export-json': exportJSON(); break;
     case 'export-csv': exportCSV(); break;
     case 'clear-data': clearAllData(); break;
-    case 'reset-sample': restoreSampleData(); break;
     case 'close-modal': closeModal(); break;
     case 'modal-backdrop': break;
     default: break;
